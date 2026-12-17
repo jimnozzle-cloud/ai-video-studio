@@ -1,423 +1,80 @@
-import React from "react";
-import {
-  AbsoluteFill,
-  useCurrentFrame,
-  useVideoConfig,
-  interpolate,
-  spring,
-} from "remotion";
+import React from 'react';
+import {AbsoluteFill, Sequence, useCurrentFrame, interpolate, spring, useVideoConfig} from 'remotion';
 
-const COLORS = {
-  background: "#F1F5F9",
-  blue: "#2563EB",
-  dark: "#172554",
-  green: "#16A34A",
-  orange: "#F97316",
-  white: "#FFFFFF",
-};
+const sky = '#8ed8f5';
+const green = '#79c94d';
+const dark = '#26344a';
 
-const Text: React.FC<{ children: React.ReactNode; size?: number }> = ({
-  children,
-  size = 55,
-}) => (
-  <div
-    style={{
-      fontSize: size,
-      fontWeight: 900,
-      color: COLORS.dark,
-      textAlign: "center",
-      lineHeight: 1.15,
-      padding: 25,
-      maxWidth: 950,
-    }}
-  >
-    {children}
-  </div>
+const Caption: React.FC<{children: React.ReactNode}> = ({children}) => (
+  <div style={{position:'absolute',bottom:150,left:35,right:35,textAlign:'center',fontFamily:'Arial, sans-serif',fontSize:48,fontWeight:900,color:'white',letterSpacing:-1,lineHeight:1.12,textShadow:'-3px -3px 0 #26344a,3px -3px 0 #26344a,-3px 3px 0 #26344a,3px 3px 0 #26344a,0 6px 0 #26344a'}}>{children}</div>
 );
 
-const Engineer: React.FC<{ x?: number; y?: number }> = ({
-  x = 0,
-  y = 0,
-}) => (
-  <g transform={`translate(${x} ${y})`}>
-    {/* Legs */}
-    <path d="M-20 100 L-30 175 L-55 180" stroke="#1E293B" strokeWidth="18" fill="none" strokeLinecap="round" />
-    <path d="M20 100 L35 175 L60 180" stroke="#1E293B" strokeWidth="18" fill="none" strokeLinecap="round" />
+const Background: React.FC<{night?: boolean}> = ({night=false}) => (
+  <>
+    <rect width="360" height="640" fill={night?'#d8bd88':sky}/>
+    {!night && <><circle cx="292" cy="90" r="43" fill="#ffe77a"/><path d="M30 125 Q48 92 80 119 Q110 85 137 122 Q160 143 128 150 H48 Q20 149 30 125" fill="white" opacity=".9"/></>}
+    <path d="M0 285 Q95 220 180 280 Q270 215 360 275 V640 H0Z" fill={night?'#c69b60':'#a3dc75'}/>
+    <path d="M0 355 Q90 315 180 350 Q270 310 360 350 V640 H0Z" fill={night?'#b58b55':green}/>
+    {Array.from({length:26}).map((_,i)=><circle key={i} cx={(i*53)%360} cy={380+(i*31)%240} r="2.5" fill={night?'#80613c':'#5eaa43'} opacity=".7"/>)}
+  </>
+);
 
-    {/* Body */}
-    <rect x="-45" y="10" width="90" height="105" rx="25" fill="#F97316" />
-
-    {/* Arms */}
-    <path d="M-40 35 L-85 90" stroke="#F2B88A" strokeWidth="18" strokeLinecap="round" />
-    <path d="M40 35 L85 85" stroke="#F2B88A" strokeWidth="18" strokeLinecap="round" />
-
-    {/* Head */}
-    <circle cx="0" cy="-25" r="48" fill="#F2B88A" />
-
-    {/* Helmet */}
-    <path d="M-50 -30 Q-50 -95 0 -95 Q50 -95 50 -30 Z" fill="#FACC15" />
-    <rect x="-57" y="-35" width="114" height="12" rx="6" fill="#CA8A04" />
-
-    {/* Face */}
-    <circle cx="-16" cy="-25" r="5" fill="#172554" />
-    <circle cx="16" cy="-25" r="5" fill="#172554" />
-    <path d="M-13 -5 Q0 8 13 -5" stroke="#172554" strokeWidth="4" fill="none" />
+const Factory: React.FC<{x?:number,y?:number,scale?:number}> = ({x=245,y=220,scale=1}) => (
+  <g transform={`translate(${x} ${y}) scale(${scale})`}>
+    <rect x="0" y="45" width="85" height="55" fill="#d77c45" stroke={dark} strokeWidth="3"/>
+    <path d="M0 45 L22 30 L22 45 L43 30 L43 45 L65 30 L85 45" fill="#e69b57" stroke={dark} strokeWidth="3"/>
+    <rect x="12" y="-5" width="13" height="50" fill="#a65a42" stroke={dark} strokeWidth="3"/><rect x="57" y="8" width="13" height="37" fill="#a65a42" stroke={dark} strokeWidth="3"/>
+    <path d="M17 -8 Q3 -25 20 -37 Q8 -52 27 -61" fill="none" stroke="#fff" strokeWidth="7" opacity=".7"/>
+    <rect x="12" y="63" width="15" height="19" fill="#ffe6a3"/><rect x="42" y="63" width="15" height="19" fill="#ffe6a3"/>
   </g>
 );
 
-const Cow: React.FC<{ x: number }> = ({ x }) => (
-  <g transform={`translate(${x} 0)`}>
-    <ellipse cx="0" cy="0" rx="65" ry="40" fill="white" stroke="#334155" strokeWidth="5" />
-    <circle cx="58" cy="-15" r="28" fill="white" stroke="#334155" strokeWidth="5" />
-    <ellipse cx="70" cy="-2" rx="18" ry="12" fill="#F2B88A" />
-    <circle cx="50" cy="-20" r="4" fill="#172554" />
-    <path d="M-35 30 L-40 85 M20 30 L25 85" stroke="#334155" strokeWidth="10" />
-    <path d="M-55 -20 Q-90 -45 -80 -70" stroke="#334155" strokeWidth="6" fill="none" />
-    <ellipse cx="-20" cy="-8" rx="20" ry="13" fill="#334155" />
-    <ellipse cx="25" cy="8" rx="15" ry="10" fill="#334155" />
+const Worker: React.FC<{x:number,y:number,scale?:number,arm?:number}> = ({x,y,scale=1,arm=0}) => (
+  <g transform={`translate(${x} ${y}) scale(${scale})`}>
+    <circle cx="0" cy="0" r="25" fill="#ffe0bd" stroke={dark} strokeWidth="3"/>
+    <path d="M-25 -4 Q-18 -39 10 -27 Q29 -20 25 -4 L-25 -4" fill="#202a39"/>
+    <circle cx="-8" cy="0" r="3.5" fill={dark}/><circle cx="9" cy="0" r="3.5" fill={dark}/><path d="M-8 12 Q0 20 9 12" fill="none" stroke={dark} strokeWidth="3" strokeLinecap="round"/>
+    <path d="M-19 27 L-27 90 L27 90 L19 27Z" fill="#f4b83f" stroke={dark} strokeWidth="3"/>
+    <path d={`M-18 43 L-42 ${57+arm}`} stroke={dark} strokeWidth="8" strokeLinecap="round"/><path d={`M18 43 L42 ${57-arm}`} stroke={dark} strokeWidth="8" strokeLinecap="round"/>
+    <path d="M-12 90 L-16 125 M12 90 L16 125" stroke={dark} strokeWidth="8" strokeLinecap="round"/><path d="M-27 127 H-9 M9 127 H27" stroke={dark} strokeWidth="9" strokeLinecap="round"/>
   </g>
 );
 
-const Pipe: React.FC<{ flexible?: boolean; burst?: boolean }> = ({
-  flexible = false,
-  burst = false,
-}) => (
-  <svg viewBox="0 0 900 300" width="100%" height="100%">
-    {flexible ? (
-      <>
-        <path
-          d="M50 150 L180 150 Q220 150 220 90 L220 70 Q220 30 270 30 L400 30 Q450 30 450 90 L450 210 Q450 270 500 270 L650 270 Q700 270 700 210 L700 150 L850 150"
-          fill="none"
-          stroke="#64748B"
-          strokeWidth="55"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <path
-          d="M50 150 L180 150 Q220 150 220 90 L220 70 Q220 30 270 30 L400 30 Q450 30 450 90 L450 210 Q450 270 500 270 L650 270 Q700 270 700 210 L700 150 L850 150"
-          fill="none"
-          stroke="#38BDF8"
-          strokeWidth="38"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </>
-    ) : (
-      <>
-        <path d="M50 150 H850" stroke="#64748B" strokeWidth="65" strokeLinecap="round" />
-        <path d="M50 150 H850" stroke="#38BDF8" strokeWidth="45" strokeLinecap="round" />
-      </>
-    )}
-
-    {/* Pipe joints */}
-    {[180, 400, 650].map((x) => (
-      <g key={x}>
-        <rect x={x - 10} y="115" width="20" height="70" rx="5" fill="#CBD5E1" />
-      </g>
-    ))}
-
-    {burst && (
-      <g transform="translate(450 150)">
-        {Array.from({ length: 12 }).map((_, i) => (
-          <path
-            key={i}
-            d="M0 0 L0 -100"
-            stroke="#F97316"
-            strokeWidth="9"
-            transform={`rotate(${i * 30})`}
-          />
-        ))}
-      </g>
-    )}
-  </svg>
+const Pipe: React.FC<{path:string, hot?:boolean, width?:number}> = ({path,hot=false,width=17}) => (
+  <g><path d={path} fill="none" stroke="#526477" strokeWidth={width+7} strokeLinecap="round" strokeLinejoin="round"/><path d={path} fill="none" stroke={hot?'#e7a0a0':'#dce8ef'} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round"/><path d={path} fill="none" stroke="white" strokeWidth="3" opacity=".8" strokeLinecap="round"/></g>
 );
 
-const Scene: React.FC<{
-  title: string;
-  subtitle: string;
-  children?: React.ReactNode;
-}> = ({ title, subtitle, children }) => (
-  <AbsoluteFill
-    style={{
-      background: COLORS.background,
-      justifyContent: "center",
-      alignItems: "center",
-      fontFamily: "Arial, sans-serif",
-    }}
-  >
-    <div
-      style={{
-        position: "absolute",
-        top: 100,
-        width: "100%",
-        display: "flex",
-        justifyContent: "center",
-      }}
-    >
-      <Text>{title}</Text>
-    </div>
-
-    <div
-      style={{
-        position: "absolute",
-        top: 350,
-        width: "100%",
-        height: 650,
-      }}
-    >
-      {children}
-    </div>
-
-    <div
-      style={{
-        position: "absolute",
-        bottom: 180,
-        width: "90%",
-        textAlign: "center",
-        fontSize: 34,
-        fontWeight: 700,
-        color: "#475569",
-      }}
-    >
-      {subtitle}
-    </div>
-  </AbsoluteFill>
-);
-
-export const PipelineExplainer: React.FC = () => {
-  const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
-
-  const entrance = spring({
-    frame,
-    fps,
-    config: { damping: 14 },
-  });
-
-  const scene = Math.floor(frame / (10 * fps));
-
-  const progress = interpolate(
-    frame % (10 * fps),
-    [0, 20],
-    [0, 1],
-    { extrapolateRight: "clamp" }
-  );
-
-  const scenes = [
-    {
-      title: "WHY STRAIGHT PIPELINES DON'T WORK",
-      subtitle: "Real-world systems are rarely that simple.",
-    },
-    {
-      title: "THE STRAIGHT PIPELINE",
-      subtitle: "Everything looks simple when the path is straight.",
-    },
-    {
-      title: "BUT REAL LIFE IS DIFFERENT",
-      subtitle: "Obstacles and unexpected changes appear.",
-    },
-    {
-      title: "A RIGID SYSTEM STRUGGLES",
-      subtitle: "A system without flexibility cannot adapt easily.",
-    },
-    {
-      title: "FLEXIBILITY CHANGES EVERYTHING",
-      subtitle: "Flexible paths can adapt to changing conditions.",
-    },
-    {
-      title: "BUILD FOR THE REAL WORLD",
-      subtitle: "Good systems are designed to handle change.",
-    },
-  ];
-
-  const current = scenes[Math.min(scene, scenes.length - 1)];
-
-  return (
-    <AbsoluteFill
-      style={{
-        background: COLORS.background,
-        fontFamily: "Arial, sans-serif",
-      }}
-    >
-      <div
-        style={{
-          position: "absolute",
-          top: 90,
-          width: "100%",
-          display: "flex",
-          justifyContent: "center",
-          transform: `scale(${entrance})`,
-        }}
-      >
-        <Text size={scene === 0 ? 58 : 65}>{current.title}</Text>
-      </div>
-
-      {/* Scene 1: Introduction */}
-      {scene === 0 && (
-        <AbsoluteFill
-          style={{ justifyContent: "center", alignItems: "center" }}
-        >
-          <svg viewBox="0 0 900 500" width="90%">
-            <Pipe />
-            <g transform="translate(450 260)">
-              <Engineer />
-            </g>
-          </svg>
-        </AbsoluteFill>
-      )}
-
-      {/* Scene 2: Straight pipeline */}
-      {scene === 1 && (
-        <AbsoluteFill
-          style={{ justifyContent: "center", alignItems: "center" }}
-        >
-          <div style={{ width: "95%", height: 350 }}>
-            <Pipe />
-          </div>
-          <div
-            style={{
-              position: "absolute",
-              top: "65%",
-              fontSize: 32,
-              fontWeight: 900,
-              color: COLORS.green,
-            }}
-          >
-            SIMPLE AND STRAIGHT
-          </div>
-        </AbsoluteFill>
-      )}
-
-      {/* Scene 3: Obstacles */}
-      {scene === 2 && (
-        <AbsoluteFill
-          style={{ justifyContent: "center", alignItems: "center" }}
-        >
-          <svg viewBox="0 0 900 500" width="95%">
-            <path d="M50 250 H850" stroke="#64748B" strokeWidth="60" />
-            <path d="M50 250 H850" stroke="#38BDF8" strokeWidth="40" />
-            <rect x="390" y="150" width="110" height="200" rx="15" fill="#F97316" />
-            <path d="M390 150 L500 350 M500 150 L390 350" stroke="white" strokeWidth="12" />
-            <g transform="translate(180 100) scale(.65)">
-              <Engineer />
-            </g>
-          </svg>
-        </AbsoluteFill>
-      )}
-
-      {/* Scene 4: Rigid system */}
-      {scene === 3 && (
-        <AbsoluteFill
-          style={{ justifyContent: "center", alignItems: "center" }}
-        >
-          <svg viewBox="0 0 900 500" width="95%">
-            <path
-              d="M50 250 H390 L450 150 L510 250 H850"
-              stroke="#64748B"
-              strokeWidth="60"
-              fill="none"
-            />
-            <path
-              d="M50 250 H390 L450 150 L510 250 H850"
-              stroke="#38BDF8"
-              strokeWidth="40"
-              fill="none"
-            />
-            <path d="M420 100 L480 160 M480 100 L420 160" stroke="#EF4444" strokeWidth="15" />
-            <g transform="translate(700 120) scale(.6)">
-              <Engineer />
-            </g>
-          </svg>
-        </AbsoluteFill>
-      )}
-
-      {/* Scene 5: Flexible pipeline */}
-      {scene === 4 && (
-        <AbsoluteFill
-          style={{ justifyContent: "center", alignItems: "center" }}
-        >
-          <div style={{ width: "100%", height: 400 }}>
-            <Pipe flexible />
-          </div>
-          <div
-            style={{
-              position: "absolute",
-              top: "70%",
-              color: COLORS.green,
-              fontWeight: 900,
-              fontSize: 36,
-            }}
-          >
-            ADAPT • ADJUST • CONTINUE
-          </div>
-        </AbsoluteFill>
-      )}
-
-      {/* Scene 6: Final message */}
-      {scene >= 5 && (
-        <AbsoluteFill
-          style={{ justifyContent: "center", alignItems: "center" }}
-        >
-          <svg viewBox="0 0 900 500" width="90%">
-            <g transform="translate(450 180)">
-              <Engineer />
-            </g>
-            <g transform="translate(450 390) scale(.65)">
-              <Cow x={0} />
-            </g>
-          </svg>
-          <div
-            style={{
-              position: "absolute",
-              bottom: 220,
-              color: COLORS.green,
-              fontSize: 45,
-              fontWeight: 900,
-            }}
-          >
-            THINK FLEXIBLY!
-          </div>
-        </AbsoluteFill>
-      )}
-
-      {/* Subtitle */}
-      <div
-        style={{
-          position: "absolute",
-          bottom: 100,
-          width: "100%",
-          textAlign: "center",
-          padding: "0 45px",
-          fontSize: 31,
-          fontWeight: 700,
-          color: "#475569",
-          opacity: progress,
-        }}
-      >
-        {current.subtitle}
-      </div>
-
-      {/* Progress bar */}
-      <div
-        style={{
-          position: "absolute",
-          bottom: 35,
-          left: 40,
-          right: 40,
-          height: 9,
-          background: "#CBD5E1",
-          borderRadius: 20,
-        }}
-      >
-        <div
-          style={{
-            width: `${(frame / 1800) * 100}%`,
-            height: "100%",
-            background: COLORS.blue,
-            borderRadius: 20,
-          }}
-        />
-      </div>
-    </AbsoluteFill>
-  );
+const SceneIntro: React.FC = () => {
+ const f=useCurrentFrame(); const {fps}=useVideoConfig(); const pop=spring({frame:f, fps, config:{damping:12}});
+ return <AbsoluteFill><svg viewBox="0 0 360 640" width="100%" height="100%"><Background/><Factory/><Pipe path="M0 485 L360 485"/><Worker x={105} y={350+Math.sin(f/8)*3} scale={1.05} arm={Math.sin(f/8)*12}/></svg><div style={{position:'absolute',top:70,left:20,right:20,textAlign:'center',font:'900 39px Arial',color:'#fff',textShadow:'3px 4px #26344a',transform:`scale(${pop})`}}>WHY STRAIGHT<br/>PIPELINES DON'T WORK</div><Caption>It seems simple: just connect the factory!</Caption></AbsoluteFill>
 };
+
+const SceneStraight: React.FC = () => {
+ const f=useCurrentFrame(); const heat=interpolate(f,[0,70],[0,1],{extrapolateRight:'clamp'});
+ return <AbsoluteFill><svg viewBox="0 0 360 640" width="100%" height="100%"><Background/><Factory x={245} y={210}/><Pipe path="M20 470 L340 470" hot={heat>.4}/>{[0,1,2,3,4].map(i=><g key={i} opacity={heat}><path d={`M${55+i*60} 430 l-8 -22 m8 22 l8 -22`} stroke="#e75c4c" strokeWidth="4" fill="none"/></g>)}<Worker x={75} y={350}/><text x="180" y="535" textAnchor="middle" fontSize="22" fontWeight="bold" fill="#fff" stroke={dark} strokeWidth="4" paintOrder="stroke">HOT PIPE = EXPANSION</text></svg><Caption>When it heats up, the metal expands.</Caption></AbsoluteFill>
+};
+
+const SceneZigzag: React.FC = () => {
+ const f=useCurrentFrame(); const wiggle=Math.sin(f/9)*5;
+ return <AbsoluteFill><svg viewBox="0 0 360 640" width="100%" height="100%"><Background/><Factory x={250} y={205}/><Pipe path={`M5 470 L80 470 Q100 ${470-85-wiggle} 130 385 Q160 300 190 385 Q220 470 250 470 L355 470`} width={18}/>{[75,130,190,250].map((x,i)=><g key={i}><circle cx={x} cy={470-(i===1||i===2?80:0)} r="5" fill="#e75c4c"/></g>)}<Worker x={75} y={335} arm={wiggle}/></svg><Caption>A zigzag gives the pipe room to move.</Caption></AbsoluteFill>
+};
+
+const SceneFarm: React.FC = () => {
+ const f=useCurrentFrame(); const x=interpolate(f,[0,150],[390,-80],{extrapolateRight:'clamp'});
+ return <AbsoluteFill><svg viewBox="0 0 360 640" width="100%" height="100%"><Background/><Factory x={255} y={215}/><Pipe path="M0 475 L95 475 Q125 475 145 435 L180 390 L220 435 Q240 475 270 475 L360 475"/><g transform={`translate(${x} 430)`}><ellipse cx="0" cy="0" rx="34" ry="22" fill="#fff" stroke={dark} strokeWidth="3"/><circle cx="28" cy="-17" r="17" fill="#fff" stroke={dark} strokeWidth="3"/><path d="M16 -28 l-8 -12 16 7 M37 -29 l12 -9 -4 17" fill="#fff" stroke={dark} strokeWidth="3"/><ellipse cx="-12" cy="-5" rx="12" ry="8" fill="#26344a"/><circle cx="34" cy="-19" r="2.5" fill={dark}/><path d="M-20 17 v25 M14 17 v25" stroke={dark} strokeWidth="5"/></g><Worker x={75} y={340}/></svg><Caption>Flexible bends help protect the pipeline.</Caption></AbsoluteFill>
+};
+
+const SceneBurst: React.FC = () => {
+ const f=useCurrentFrame(); const s=spring({frame:f,fps:30,config:{damping:9}});
+ return <AbsoluteFill><svg viewBox="0 0 360 640" width="100%" height="100%"><Background/><Factory x={245} y={215}/><Pipe path="M0 475 L100 475 L180 475 L260 475 L360 475" hot/><path d="M180 420 L190 445 L220 430 L210 460 L245 465 L215 485 L230 515 L195 500 L180 530 L165 500 L130 510 L145 480 L115 460 L150 450 L145 420 L175 440Z" fill="#f5a623" stroke="#9c3d32" strokeWidth="5" transform={`translate(180 475) scale(${s}) translate(-180 -475)`}/><Worker x={75} y={340}/><text x="180" y="180" textAnchor="middle" fontSize="48" fontWeight="900" fill="#fff" stroke="#26344a" strokeWidth="6" paintOrder="stroke">BURST!</text></svg><Caption>Without room to expand, stress builds up!</Caption></AbsoluteFill>
+};
+
+export const PipelineExplainer: React.FC = () => (
+ <AbsoluteFill style={{backgroundColor:'#8ed8f5',fontFamily:'Arial, sans-serif'}}>
+  <Sequence from={0} durationInFrames={360}><SceneIntro/></Sequence>
+  <Sequence from={360} durationInFrames={420}><SceneStraight/></Sequence>
+  <Sequence from={780} durationInFrames={420}><SceneZigzag/></Sequence>
+  <Sequence from={1200} durationInFrames={360}><SceneFarm/></Sequence>
+  <Sequence from={1560} durationInFrames={240}><SceneBurst/></Sequence>
+ </AbsoluteFill>
+);
